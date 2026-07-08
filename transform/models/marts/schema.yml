@@ -1,0 +1,17 @@
+version: 2
+models:
+  - name: fct_regional_morbidity
+    description: Region x disease x year fact with national share.
+    columns:
+      - name: region
+        tests: [not_null]
+      - name: cases
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+      - name: national_share
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1

@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PULSO — The Open Philippine Health Data Observatory</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14232E; --ink-soft:#3C525F; --paper:#F7F5EF; --sky:#CDE4F0;
+    --sky-deep:#9FC6DC; --roof:#2E7D5B; --pulse:#E4573D; --line:#DCD8CC;
+    --display:'Bricolage Grotesque',Georgia,serif;
+    --body:'IBM Plex Sans',system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:auto}
+  body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+  ::selection{background:var(--pulse);color:#fff}
+
+  /* ---------- fixed 3D stage + scroll track ---------- */
+  #track{height:500vh;position:relative}
+  #stage{position:fixed;inset:0;width:100%;height:100vh;z-index:1}
+  #stage canvas{display:block}
+  body.is-live #stage{display:none}
+
+  /* ---------- top bar ---------- */
+  .bar{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:space-between;
+    align-items:center;padding:1.1rem 1.6rem;pointer-events:none}
+  .bar .wordmark{font-family:var(--display);font-weight:700;font-size:1.15rem;letter-spacing:.04em;pointer-events:auto;color:var(--ink);text-decoration:none}
+  .bar .wordmark .dot{color:var(--pulse)}
+  .bar nav{pointer-events:auto;display:flex;gap:1.4rem;font-family:var(--mono);font-size:.75rem;letter-spacing:.05em}
+  .bar nav a{color:var(--ink-soft);text-decoration:none;border-bottom:1px solid transparent;transition:color .2s,border-color .2s}
+  .bar nav a:hover,.bar nav a:focus-visible{color:var(--pulse);border-color:var(--pulse)}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--pulse);outline-offset:3px}
+
+  /* ---------- scroll-journey overlays ---------- */
+  .beat{position:fixed;z-index:20;max-width:30rem;opacity:0;pointer-events:none;
+    padding:0 1.6rem;transition:none}
+  .beat .eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;color:var(--pulse);
+    margin-bottom:.6rem;text-transform:uppercase}
+  .beat h2{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,3.4vw,2.4rem);line-height:1.15}
+  .beat p{margin-top:.7rem;color:var(--ink-soft);font-size:clamp(.92rem,1.4vw,1.05rem);max-width:26rem}
+  #beat-hero{top:14vh;left:6vw}
+  #beat-hero h1{font-family:var(--display);font-weight:700;font-size:clamp(3rem,9vw,7rem);letter-spacing:-.01em;line-height:.95}
+  #beat-hero h1 .dot{color:var(--pulse)}
+  #beat-hero .sub{margin-top:1rem;font-size:clamp(1rem,1.6vw,1.2rem);color:var(--ink-soft);max-width:24rem}
+  #beat-1{bottom:16vh;left:6vw}
+  #beat-2{top:18vh;right:6vw;text-align:right}
+  #beat-2 p{margin-left:auto}
+  #beat-3{bottom:18vh;left:6vw}
+  .hint{position:fixed;bottom:2.2rem;left:50%;transform:translateX(-50%);z-index:20;
+    font-family:var(--mono);font-size:.7rem;letter-spacing:.18em;color:var(--ink-soft);opacity:0}
+  .hint::after{content:"";display:block;width:1px;height:2rem;background:var(--ink-soft);margin:.5rem auto 0;
+    animation:drip 1.6s ease-in-out infinite}
+  @keyframes drip{0%{transform:scaleY(.2);transform-origin:top}50%{transform:scaleY(1)}100%{transform:scaleY(.2);transform-origin:bottom}}
+  @media (prefers-reduced-motion:reduce){.hint::after{animation:none}}
+
+  /* ---------- post-journey page ---------- */
+  main{position:relative;z-index:30;background:var(--paper)}
+  .handoff{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:5rem 1.6rem;background:linear-gradient(var(--sky) 0%,var(--paper) 34%)}
+  .handoff img{width:min(920px,92vw);border-radius:10px;box-shadow:0 30px 80px rgba(20,35,46,.22);display:block}
+  .handoff h2{font-family:var(--display);font-weight:600;font-size:clamp(1.7rem,3.6vw,2.6rem);margin-top:3rem;text-align:center;max-width:36rem}
+  .handoff p{color:var(--ink-soft);margin-top:.9rem;text-align:center;max-width:34rem}
+  .cta-row{display:flex;gap:1rem;margin-top:2rem;flex-wrap:wrap;justify-content:center}
+  .btn{font-family:var(--body);font-weight:500;font-size:.95rem;text-decoration:none;cursor:pointer;
+    padding:.85rem 1.6rem;border-radius:999px;transition:transform .18s,box-shadow .18s}
+  .btn-solid{background:var(--pulse);color:#fff}
+  .btn-solid:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(228,87,61,.35)}
+  .btn-ghost{border:1.5px solid var(--ink);color:var(--ink)}
+  .btn-ghost:hover{background:var(--ink);color:var(--paper)}
+
+  section.block{max-width:1060px;margin:0 auto;padding:6rem 1.6rem}
+  .kicker{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;color:var(--pulse);text-transform:uppercase}
+  section.block>h2{font-family:var(--display);font-weight:600;font-size:clamp(1.6rem,3.2vw,2.3rem);margin-top:.7rem;max-width:30rem}
+  section.block>.lede{color:var(--ink-soft);margin-top:.8rem;max-width:38rem}
+
+  /* pipeline */
+  .pipe{display:flex;gap:.6rem;margin-top:3rem;align-items:stretch;flex-wrap:wrap}
+  .pipe .node{flex:1 1 130px;min-width:130px;border:1.5px solid var(--ink);border-radius:10px;padding:1rem;
+    background:#fff;position:relative;transition:transform .18s,box-shadow .18s}
+  .pipe .node:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(20,35,46,.12)}
+  .pipe .node .tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;color:var(--pulse)}
+  .pipe .node h3{font-family:var(--display);font-size:1.02rem;font-weight:600;margin:.35rem 0 .3rem}
+  .pipe .node p{font-size:.8rem;color:var(--ink-soft);line-height:1.45}
+  .pipe .arrow{align-self:center;color:var(--ink-soft);flex:0 0 auto}
+  @media(max-width:860px){.pipe{flex-direction:column}.pipe .arrow{transform:rotate(90deg);margin:0 auto}}
+
+  /* proof grid */
+  .proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1.2rem;margin-top:3rem}
+  .proof article{border-top:3px solid var(--pulse);background:#fff;border-radius:0 0 10px 10px;padding:1.4rem;
+    box-shadow:0 2px 10px rgba(20,35,46,.06)}
+  .proof h3{font-family:var(--display);font-weight:600;font-size:1.1rem}
+  .proof ul{list-style:none;margin-top:.8rem}
+  .proof li{font-size:.88rem;color:var(--ink-soft);padding:.38rem 0 .38rem 1.2rem;position:relative;border-bottom:1px solid var(--line)}
+  .proof li:last-child{border-bottom:none}
+  .proof li::before{content:"";position:absolute;left:0;top:.85rem;width:.5rem;height:2px;background:var(--pulse)}
+
+  /* stat strip */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-top:3rem}
+  .stats .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1.1rem}
+  .stats .card .label{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;color:var(--ink-soft);text-transform:uppercase}
+  .stats .card .value{font-family:var(--mono);font-weight:500;font-size:1.7rem;margin-top:.4rem}
+  .stats .card .value small{font-size:.75rem;color:var(--ink-soft)}
+
+  footer{border-top:1px solid var(--line);margin-top:4rem;padding:2.4rem 1.6rem;display:flex;
+    justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.85rem;color:var(--ink-soft)}
+  footer a{color:var(--pulse);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  .mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <a class="wordmark" href="#top">PULSO<span class="dot">.</span></a>
+  <nav aria-label="Sections">
+    <a href="#pipeline">PIPELINE</a>
+    <a href="#proof">PROOF</a>
+    <a href="https://github.com/OrangeJuice023" target="_blank" rel="noopener">GITHUB</a>
+  </nav>
+</header>
+
+<!-- ============ scroll journey ============ -->
+<div id="track" aria-hidden="true">
+  <div id="stage"></div>
+
+  <div class="beat" id="beat-hero">
+    <h1>PULSO<span class="dot">.</span></h1>
+    <p class="sub">The open Philippine health data observatory. Every week, one health center reports its cases.</p>
+  </div>
+
+  <div class="beat" id="beat-1">
+    <div class="eyebrow">Isang health center</div>
+    <h2>It starts at the barangay.</h2>
+    <p>A logbook, a monthly report, a PDF sent up the chain. Dengue, TB, measles — counted by hand, one facility at a time.</p>
+  </div>
+
+  <div class="beat" id="beat-2">
+    <div class="eyebrow">Libu-libong pasilidad</div>
+    <h2>Multiply by thousands.</h2>
+    <p>Health centers, RHUs, and hospitals across every municipality — each one a small signal in a very large system.</p>
+  </div>
+
+  <div class="beat" id="beat-3">
+    <div class="eyebrow">Isang bansa, nakakalat na data</div>
+    <h2>The signal is national. The data is trapped in PDFs.</h2>
+    <p>PULSO extracts it, tests it, audits it with an AI copilot, and forecasts what comes next — region by region.</p>
+  </div>
+
+  <div class="hint" id="hint">SCROLL</div>
+</div>
+
+<!-- ============ the page ============ -->
+<main id="main">
+  <section class="handoff" id="top">
+    <img id="dash-img" alt="PULSO regional dashboard preview: dengue cases by region with forecast" width="1280" height="720">
+    <h2>From scattered PDFs to one living picture.</h2>
+    <p>A fully automated, tested, forecasted view of Philippine public health — running on a self-hosted stack that costs exactly zero pesos a month.</p>
+    <div class="cta-row">
+      <a class="btn btn-solid" href="#pipeline">See the pipeline</a>
+      <a class="btn btn-ghost" href="https://github.com/OrangeJuice023" target="_blank" rel="noopener">View source</a>
+    </div>
+  </section>
+
+  <section class="block" id="pipeline">
+    <div class="kicker">The pipeline</div>
+    <h2>Every box below is real, running code.</h2>
+    <p class="lede">Orchestrated by self-hosted Apache Airflow on an ARM VM. Backfills for years of history, retries for flaky portals, and an audit after every single run.</p>
+    <div class="pipe">
+      <div class="node"><span class="tag">EXTRACT</span><h3>DOH PDFs</h3><p>pdfplumber with header fingerprinting to survive layout drift. Bad rows go to quarantine, never to /dev/null.</p></div>
+      <div class="arrow" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div class="node"><span class="tag">ORCHESTRATE</span><h3>Airflow</h3><p>Weekly DAG, catchup enabled, exponential-backoff retries, CeleryExecutor on a free Oracle ARM VM.</p></div>
+      <div class="arrow" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div class="node"><span class="tag">TRANSFORM</span><h3>DuckDB + dbt</h3><p>Staging to marts, every model tested. In-process analytics — no warehouse bill, no sandbox expiry.</p></div>
+      <div class="arrow" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div class="node"><span class="tag">AUDIT</span><h3>AI copilot</h3><p>Deterministic SQL checks; an LLM writes the diagnosis and files a GitHub Issue. It explains — it never decides.</p></div>
+      <div class="arrow" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div class="node"><span class="tag">FORECAST</span><h3>SARIMAX + MLflow</h3><p>Per-region dengue forecasts, holdout-evaluated, every run tracked. The dashboard reads only the production alias.</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="proof">
+    <div class="kicker">What this proves</div>
+    <h2>Three disciplines, one system.</h2>
+    <div class="proof">
+      <article>
+        <h3>Data Engineering</h3>
+        <ul>
+          <li>Self-hosted Airflow: backfills, retries, SLAs</li>
+          <li>PDF extraction that survives layout drift</li>
+          <li>Idempotent loads, quarantine-not-drop policy</li>
+          <li>ARM-native Docker infra, $0/month</li>
+        </ul>
+      </article>
+      <article>
+        <h3>Analytics Engineering</h3>
+        <ul>
+          <li>dbt staging → marts with full test coverage</li>
+          <li>DuckDB in-process warehouse on Parquet</li>
+          <li>Regional morbidity facts with national share</li>
+          <li>Looker Studio + public observatory serving</li>
+        </ul>
+      </article>
+      <article>
+        <h3>MLOps</h3>
+        <ul>
+          <li>MLflow experiment tracking per region</li>
+          <li>Holdout MAPE gates before promotion</li>
+          <li>Forecasts wired into the weekly DAG</li>
+          <li>LLM copilot with deterministic guardrails</li>
+        </ul>
+      </article>
+    </div>
+    <div class="stats">
+      <div class="card"><div class="label">Monthly hosting bill</div><div class="value">₱0</div></div>
+      <div class="card"><div class="label">Pipeline stages</div><div class="value">6</div></div>
+      <div class="card"><div class="label">Historical backfill</div><div class="value">5 <small>years</small></div></div>
+      <div class="card"><div class="label">Regions forecasted</div><div class="value">17</div></div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Built by <a href="https://github.com/OrangeJuice023" target="_blank" rel="noopener">Gervi Corado</a> · Quezon City, PH</div>
+    <div class="mono">PULSO · open Philippine health data · 2026</div>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------- palette ---------------- */
+  var C = {
+    sky: 0xCDE4F0, sea: 0x9FC6DC, ground: 0xA8C29A, groundDark: 0x8FAF84,
+    wall: 0xF3EFE2, roof: 0x2E7D5B, trim: 0xFFFFFF, dark: 0x35505E,
+    road: 0x6E7F87, pulse: 0xE4573D, node: 0xFFF3E9, ink: 0x14232E
+  };
+
+  /* ---------------- renderer / scene ---------------- */
+  var stage = document.getElementById('stage');
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  var isMobile = window.innerWidth < 900;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(C.sky);
+  scene.fog = new THREE.Fog(C.sky, 60, 260);
+
+  var camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
+
+  scene.add(new THREE.HemisphereLight(0xEAF4FA, 0xB9C7A8, 0.95));
+  var sun = new THREE.DirectionalLight(0xFFF6E8, 0.9);
+  sun.position.set(30, 60, 20);
+  scene.add(sun);
+
+  /* ---------------- geometry helpers ---------------- */
+  function mat(color) { return new THREE.MeshLambertMaterial({ color: color }); }
+  function box(w, h, d, color, x, y, z, parent) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+    m.position.set(x, y, z); (parent || scene).add(m); return m;
+  }
+
+  /* proper hip roof: rectangular base, real ridge line, flat-shaded */
+  function hipRoof(w, d, h, ridge, color) {
+    var A = [-w/2, 0, -d/2], B = [w/2, 0, -d/2], Cc = [w/2, 0, d/2], D = [-w/2, 0, d/2];
+    var P = [-ridge/2, h, 0], Q = [ridge/2, h, 0];
+    var tris = [D,Cc,Q, D,Q,P, B,A,P, B,P,Q, A,D,P, Cc,B,Q];
+    var pos = new Float32Array(tris.length * 3);
+    tris.forEach(function (v, i) { pos[i*3] = v[0]; pos[i*3+1] = v[1]; pos[i*3+2] = v[2]; });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat(color));
+  }
+
+  /* framed window: white frame, sky glass, on a z-facing or x-facing wall */
+  function windowAt(g, x, y, z, facing) {
+    if (facing === 'z') {
+      box(0.95, 0.8, 0.05, C.trim, x, y, z, g);
+      box(0.76, 0.62, 0.05, C.sky, x, y, z + (z > 0 ? 0.03 : -0.03), g);
+    } else {
+      box(0.05, 0.8, 0.95, C.trim, x, y, z, g);
+      box(0.05, 0.62, 0.76, C.sky, x + (x > 0 ? 0.03 : -0.03), y, z, g);
+    }
+  }
+
+  /* Barangay health center: plinth, cream walls, fascia, hip roof,
+     covered porch, framed windows, red-cross sign, flag, shrubs */
+  function buildBHC() {
+    var g = new THREE.Group();
+    box(4.6, 0.18, 3.6, 0xD8D3C4, 0, 0.09, 0, g);              // plinth
+    box(4.2, 1.9, 3.2, C.wall, 0, 1.13, 0, g);                 // walls
+    box(4.36, 0.14, 3.36, C.trim, 0, 2.12, 0, g);              // fascia band
+    var roof = hipRoof(5.0, 4.0, 1.15, 2.2, C.roof);
+    roof.position.y = 2.19; g.add(roof);
+    box(1.9, 0.1, 1.1, 0xD8D3C4, 0, 0.14, 2.15, g);            // porch pad
+    box(0.1, 1.0, 0.1, C.trim, -0.78, 0.72, 2.5, g);           // porch posts
+    box(0.1, 1.0, 0.1, C.trim, 0.78, 0.72, 2.5, g);
+    var awn = hipRoof(2.4, 1.6, 0.4, 1.1, C.roof);
+    awn.position.set(0, 1.26, 2.1); g.add(awn);
+    box(0.95, 1.28, 0.06, C.trim, 0, 0.86, 1.61, g);           // door frame
+    box(0.78, 1.14, 0.06, C.dark, 0, 0.83, 1.64, g);           // door
+    windowAt(g, -1.45, 1.3, 1.61, 'z');                        // front windows
+    windowAt(g,  1.45, 1.3, 1.61, 'z');
+    windowAt(g, -2.11, 1.3, 0, 'x');                           // side windows
+    windowAt(g,  2.11, 1.3, 0, 'x');
+    windowAt(g, 0, 1.3, -1.61, 'z');                           // back window
+    box(1.5, 0.5, 0.08, C.trim, 0, 1.95, 1.68, g);             // sign board
+    box(0.4, 0.11, 0.1, C.pulse, 0, 1.95, 1.73, g);            // cross —
+    box(0.11, 0.4, 0.1, C.pulse, 0, 1.95, 1.73, g);            // cross |
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.8, 6), mat(C.trim));
+    pole.position.set(-2.8, 1.4, 1.4); g.add(pole);
+    box(0.8, 0.26, 0.02, 0x2B5FA3, -2.38, 2.62, 1.4, g);       // flag blue
+    box(0.8, 0.26, 0.02, C.pulse, -2.38, 2.36, 1.4, g);        // flag red
+    var shrub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), mat(0x4E8F5A));
+    shrub.position.set(-1.6, 0.4, 2.0); g.add(shrub);
+    var shrub2 = shrub.clone(); shrub2.position.set(2.0, 0.4, 1.9);
+    shrub2.scale.setScalar(0.8); g.add(shrub2);
+    return g;
+  }
+
+  /* 2-story district hospital: window grid, entrance canopy,
+     parapet roof with bulkhead, facade cross */
+  function buildHospital() {
+    var g = new THREE.Group();
+    box(7.6, 0.2, 5.2, 0xD8D3C4, 0, 0.1, 0, g);                // base pad
+    box(7.0, 3.4, 4.6, C.wall, 0, 1.9, 0, g);                  // body
+    box(7.06, 0.14, 4.66, C.trim, 0, 1.95, 0, g);              // floor band
+    box(7.24, 0.26, 4.84, C.trim, 0, 3.72, 0, g);              // parapet cap
+    box(1.6, 0.7, 1.2, C.wall, 1.9, 4.15, -0.6, g);            // roof bulkhead
+    box(1.72, 0.1, 1.32, C.trim, 1.9, 4.53, -0.6, g);
+    var cols = [-2.7, -1.62, 1.62, 2.7], rows = [1.05, 2.85];
+    rows.forEach(function (y, ri) {
+      cols.forEach(function (x) {
+        windowAt(g, x, y, 2.31, 'z');
+        windowAt(g, x, y, -2.31, 'z');
+      });
+      if (ri === 1) { windowAt(g, -0.54, y, 2.31, 'z'); windowAt(g, 0.54, y, 2.31, 'z'); }
+    });
+    box(1.8, 1.55, 0.06, C.trim, 0, 0.98, 2.31, g);            // entrance frame
+    box(1.56, 1.4, 0.06, C.dark, 0, 0.95, 2.34, g);            // double door
+    box(2.8, 0.14, 1.7, C.trim, 0, 2.1, 3.1, g);               // canopy
+    box(0.1, 1.9, 0.1, C.trim, -1.2, 1.05, 3.75, g);           // canopy posts
+    box(0.1, 1.9, 0.1, C.trim, 1.2, 1.05, 3.75, g);
+    box(0.95, 0.22, 0.12, C.pulse, 0, 3.3, 2.33, g);           // facade cross —
+    box(0.22, 0.95, 0.12, C.pulse, 0, 3.3, 2.33, g);           // facade cross |
+    return g;
+  }
+
+  /* low-poly tree: trunk + stacked cones */
+  function tree(x, z, s) {
+    var g = new THREE.Group();
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.9, 6), mat(0x8A6B4F));
+    trunk.position.y = 0.45; g.add(trunk);
+    var c1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.4, 6), mat(0x4E8F5A));
+    c1.position.y = 1.4; g.add(c1);
+    var c2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.0, 6), mat(0x5DA46A));
+    c2.position.y = 2.1; g.add(c2);
+    g.position.set(x, 0, z); g.scale.setScalar(s || 1);
+    scene.add(g);
+  }
+
+  /* irregular low-poly island blob */
+  function island(radius, x, z, color) {
+    var geo = new THREE.CylinderGeometry(radius, radius * 1.15, 0.8, 9);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {                        // wobble the rim
+      var vx = pos.getX(i), vz = pos.getZ(i);
+      var n = Math.sin(vx * 1.7 + vz * 2.3) * 0.18 + 1;
+      pos.setX(i, vx * n); pos.setZ(i, vz * n);
+    }
+    geo.computeVertexNormals();
+    var m = new THREE.Mesh(geo, mat(color || C.ground));
+    m.position.set(x, -0.4, z); scene.add(m); return m;
+  }
+
+  /* ---------------- world ---------------- */
+  var sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat(C.sea));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.8; scene.add(sea);
+
+  island(34, 0, 0);                                              // main island under the town
+  var roads = new THREE.Group(); scene.add(roads);
+  box(2.2, 0.02, 56, C.road, 5, 0.01, 0, roads);
+  box(46, 0.02, 2.2, C.road, 0, 0.01, 8, roads);
+
+  var hero = buildBHC(); scene.add(hero);                        // the close-up star
+
+  var BHCS = [[-9,-6,2],[-7,14,0],[7,-9,2],[-14,-14,1],[16,-12,3],[-20,12,0],[20,12,1],[4,22,0],[-4,-20,2],[11,22,3]];
+  BHCS.forEach(function (p) {
+    var b = buildBHC();
+    b.position.set(p[0], 0, p[1]);
+    b.rotation.y = p[2] * Math.PI / 2;
+    b.scale.setScalar(0.8);
+    scene.add(b);
+  });
+  var HOSPS = [[-16, 3, Math.PI / 2], [14, 3, -Math.PI / 2], [9, 15, Math.PI]];
+  HOSPS.forEach(function (p) {
+    var h = buildHospital();
+    h.position.set(p[0], 0, p[1]);
+    h.rotation.y = p[2];
+    h.scale.setScalar(0.85);
+    scene.add(h);
+  });
+  [[-3,4,1],[8,6,0.9],[-12,-1,1.1],[3,-14,1],[18,6,0.8],[-18,-6,1],[-10,20,1.2],[15,19,0.9],[-24,2,1],[24,-4,0.9],[2,10,0.7],[-6,-12,0.8]]
+    .forEach(function (p) { tree(p[0], p[1], p[2]); });
+
+  /* archipelago: satellite islands + glowing region nodes + data pulses */
+  var ISLES = [[-120,-40,22],[-70,-120,16],[60,-110,20],[130,-30,18],[110,70,24],[-40,120,20],[-130,70,15],[40,150,14],[150,-120,13]];
+  var nodes = [new THREE.Vector3(0, 1.5, 0)];                    // NCR hub on main island
+  ISLES.forEach(function (p) {
+    island(p[2], p[0], p[1], C.groundDark);
+    nodes.push(new THREE.Vector3(p[0], 1.2, p[1]));
+  });
+
+  var nodeMat = new THREE.MeshBasicMaterial({ color: C.pulse });
+  nodes.forEach(function (n) {
+    var s = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 10), nodeMat);
+    s.position.copy(n); scene.add(s);
+  });
+
+  var pulses = [];                                               // dots flowing node -> hub
+  var pulseMat = new THREE.MeshBasicMaterial({ color: C.node });
+  for (var pi = 1; pi < nodes.length; pi++) {
+    var mid = nodes[pi].clone().lerp(nodes[0], 0.5); mid.y = 26; // arc apex
+    var curve = new THREE.QuadraticBezierCurve3(nodes[pi], mid, nodes[0]);
+    var lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(40));
+    scene.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: C.pulse, transparent: true, opacity: 0.35 })));
+    for (var d = 0; d < 2; d++) {
+      var dot = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8), pulseMat);
+      scene.add(dot);
+      pulses.push({ mesh: dot, curve: curve, offset: (pi * 0.37 + d * 0.5) % 1 });
+    }
+  }
+
+  /* ---------------- the dashboard plate (canvas used twice) ---------------- */
+  var dcv = document.createElement('canvas'); dcv.width = 1280; dcv.height = 720;
+  function drawDashboard() {
+    var x = dcv.getContext('2d');
+    x.fillStyle = '#F7F5EF'; x.fillRect(0, 0, 1280, 720);
+    x.fillStyle = '#14232E'; x.font = '700 54px Bricolage Grotesque, Georgia, serif';
+    x.fillText('PULSO', 60, 96);
+    x.fillStyle = '#E4573D'; x.fillRect(238, 60, 12, 12);
+    x.fillStyle = '#3C525F'; x.font = '500 20px IBM Plex Mono, monospace';
+    x.fillText('DENGUE · CASES BY REGION · LIVE', 60, 132);
+    var kpis = [['1,842,113', 'RECORDS PROCESSED'], ['17', 'REGIONS TRACKED'], ['96.4%', 'DATA COMPLETENESS'], ['+12%', 'FORECAST Q3']];
+    kpis.forEach(function (k, i) {
+      var kx = 60 + i * 300;
+      x.strokeStyle = '#DCD8CC'; x.strokeRect(kx, 168, 270, 110);
+      x.fillStyle = i === 3 ? '#E4573D' : '#14232E'; x.font = '500 40px IBM Plex Mono, monospace';
+      x.fillText(k[0], kx + 20, 224);
+      x.fillStyle = '#3C525F'; x.font = '400 14px IBM Plex Mono, monospace';
+      x.fillText(k[1], kx + 20, 256);
+    });
+    var bars = [0.9, 0.55, 0.72, 0.4, 0.63, 0.35, 0.8, 0.5, 0.44, 0.68, 0.3, 0.58];
+    bars.forEach(function (h, i) {
+      x.fillStyle = i === 0 ? '#E4573D' : '#9FC6DC';
+      var bh = h * 220; x.fillRect(60 + i * 62, 560 - bh, 42, bh);
+    });
+    x.strokeStyle = '#E4573D'; x.lineWidth = 4; x.beginPath();     // pulse line
+    for (var px2 = 0; px2 <= 1160; px2 += 8) {
+      var beat = Math.max(0, Math.sin(px2 / 34)) * Math.exp(-((px2 % 290) / 60)) * 46;
+      var py = 640 - beat;
+      px2 === 0 ? x.moveTo(60, py) : x.lineTo(60 + px2, py);
+    }
+    x.stroke();
+  }
+  drawDashboard();
+  var dashImg = document.getElementById('dash-img');
+  dashImg.src = dcv.toDataURL('image/png');
+
+  var plateTex = new THREE.CanvasTexture(dcv);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      drawDashboard();                       // repaint with real webfonts
+      plateTex.needsUpdate = true;           // 3D plate and DOM img stay twins
+      dashImg.src = dcv.toDataURL('image/png');
+    });
+  }
+  var plate = new THREE.Mesh(new THREE.PlaneGeometry(16, 9),
+    new THREE.MeshBasicMaterial({ map: plateTex }));
+  plate.position.set(0, 55, -140); scene.add(plate);
+
+  /* ---------------- camera path (Catmull-Rom, era.dev style) ---------------- */
+  var camCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(5.2, 2.2, 8.6),
+    new THREE.Vector3(17, 11, 22),
+    new THREE.Vector3(0, 70, 90),
+    new THREE.Vector3(0, 95, -30),
+    new THREE.Vector3(0, 55, -129.5)
+  ], false, 'centripetal');
+  var lookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 1.5, 0.4),
+    new THREE.Vector3(2, 0.5, 2),
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 30, -100),
+    new THREE.Vector3(0, 55, -140)
+  ], false, 'centripetal');
+
+  /* ---------------- scroll -> t, damped ---------------- */
+  var track = document.getElementById('track');
+  var rawT = 0, t = 0, pastTrack = false;
+  function readScroll() {
+    var max = track.offsetHeight - window.innerHeight;
+    rawT = Math.min(1, Math.max(0, window.scrollY / max));
+    // main scrolls OVER the frozen final frame; only hide the stage
+    // once main fully covers the viewport, so there is never a visible cut
+    pastTrack = window.scrollY > max + window.innerHeight * 0.95;
+  }
+  window.addEventListener('scroll', readScroll, { passive: true });
+  readScroll();
+
+  /* ---------------- DOM beats keyed to t ---------------- */
+  function windowFn(x, a, b, feather) {
+    var inE = Math.min(1, Math.max(0, (x - a) / feather));
+    var outE = Math.min(1, Math.max(0, (b - x) / feather));
+    return Math.min(inE, outE);
+  }
+  var beats = [
+    { el: document.getElementById('beat-hero'), a: -0.06, b: 0.10 },
+    { el: document.getElementById('hint'),      a: -0.06, b: 0.08 },
+    { el: document.getElementById('beat-1'),    a: 0.05,  b: 0.22 },
+    { el: document.getElementById('beat-2'),    a: 0.24,  b: 0.46 },
+    { el: document.getElementById('beat-3'),    a: 0.50,  b: 0.80 }
+  ];
+
+  /* ---------------- the gate: leaving 3D without a seam ---------------- */
+  var live = false;
+  function setLive(on) {
+    if (on === live) return; live = on;
+    document.body.classList.toggle('is-live', on);
+    beats.forEach(function (b) { b.el.style.opacity = 0; });
+  }
+
+  /* ---------------- render loop ---------------- */
+  var clock = new THREE.Clock();
+  function frame() {
+    var dt = Math.min(clock.getDelta(), 0.05);
+    t += (rawT - t) * (REDUCED ? 1 : 1 - Math.exp(-4.6 * dt));
+
+    var ct = THREE.MathUtils.clamp(t, 0, 1);
+    camera.position.copy(camCurve.getPoint(ct));
+    camera.lookAt(lookCurve.getPoint(ct));
+
+    if (!REDUCED) {
+      var time = clock.elapsedTime;
+      var vis = windowFn(ct, 0.45, 0.85, 0.08);                  // pulses only in beat 3
+      pulses.forEach(function (p) {
+        p.mesh.visible = vis > 0.05;
+        if (p.mesh.visible) p.mesh.position.copy(p.curve.getPoint((time * 0.12 + p.offset) % 1));
+      });
+    }
+
+    beats.forEach(function (b) { if (!live) b.el.style.opacity = windowFn(t, b.a, b.b, 0.04); });
+    setLive(pastTrack);                                          // keyed to scroll, never render state
+
+    if (!live && !document.hidden) renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

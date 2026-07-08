@@ -1,0 +1,50 @@
+# Airflow (CeleryExecutor) for the Oracle Always Free ARM VM (4 OCPU / 24GB).
+# All images are multi-arch; nothing here costs a peso.
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.10.4
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/0
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    _PIP_ADDITIONAL_REQUIREMENTS: "duckdb dbt-duckdb pdfplumber pandas pyarrow mlflow statsmodels requests"
+  volumes:
+    - ../dags:/opt/airflow/dags
+    - ../:/opt/pulso
+  depends_on: [postgres, redis]
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes: [pg_data:/var/lib/postgresql/data]
+
+  redis:
+    image: redis:7
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports: ["8080:8080"]
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+
+  airflow-worker:
+    <<: *airflow-common
+    command: celery worker
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    command: mlflow server --host 0.0.0.0 --backend-store-uri sqlite:///mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
+    ports: ["5000:5000"]
+    volumes: [mlflow_data:/mlflow]
+
+volumes:
+  pg_data:
+  mlflow_data:

@@ -1,0 +1,13 @@
+name: pulso
+version: "1.0.0"
+profile: pulso
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  pulso:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

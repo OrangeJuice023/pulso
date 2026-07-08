@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ruff pytest duckdb pandas pyarrow
+      - name: Lint
+        run: ruff check dags extractors copilot ml
+      - name: DAG import test
+        run: |
+          pip install apache-airflow==2.10.4 --constraint https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.12.txt
+          python -c "import sys; sys.path.insert(0,'.'); from dags import pulso_pipeline; print('DAG imports OK:', pulso_pipeline.dag.dag_id)"

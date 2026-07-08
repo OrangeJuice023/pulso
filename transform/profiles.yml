@@ -1,0 +1,7 @@
+pulso:
+  target: prod
+  outputs:
+    prod:
+      type: duckdb
+      path: /opt/pulso/data/pulso.duckdb
+      threads: 4
